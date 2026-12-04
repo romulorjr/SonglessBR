@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "validate:catalogo": "tsx scripts/validar-catalogo.ts",
+    "enrich": "tsx scripts/enriquecer-musica.ts"
   },
   "dependencies": {
     "fuse.js": "^7.5.0",
@@ -22,6 +24,7 @@
     "eslint": "^9",
     "eslint-config-next": "^16.4.0",
     "tailwindcss": "^4",
+    "tsx": "^4.23.0",
     "typescript": "^5"
   }
 }

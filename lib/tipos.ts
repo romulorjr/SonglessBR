@@ -9,6 +9,10 @@ export const CATEGORIAS = [
 
 export type Categoria = (typeof CATEGORIAS)[number];
 
+export function ehCategoria(valor: unknown): valor is Categoria {
+  return typeof valor === "string" && (CATEGORIAS as readonly string[]).includes(valor);
+}
+
 /** Item de data/musicas.json */
 export interface MusicaCadastrada {
   /** Slug estável "titulo-artista"; é o que circula entre cliente e servidor */
@@ -54,6 +58,8 @@ export interface PedidoChute {
   desistir?: boolean;
   /** Data do desafio; só é aceita a de hoje ou a de ontem até 6h após a virada */
   data?: string;
+  /** Jogo de uma categoria; sem ela, vale o jogo geral do dia */
+  categoria?: string;
 }
 
 /** Resposta de POST /api/chutar */

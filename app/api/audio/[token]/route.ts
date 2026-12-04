@@ -1,6 +1,6 @@
 import { buscarFaixa } from "@/lib/itunes";
 import { musicaDoDia } from "@/lib/servidor/catalogo";
-import { dataDoToken } from "@/lib/servidor/token";
+import { jogoDoToken, type JogoDoToken } from "@/lib/servidor/token";
 
 export const dynamic = "force-dynamic";
 
@@ -26,18 +26,20 @@ export async function GET(
 ) {
   const { token } = await params;
 
-  let data: string | null;
+  let jogo: JogoDoToken | null;
   try {
-    data = dataDoToken(token);
+    jogo = jogoDoToken(token);
   } catch (erro) {
     console.error("Falha ao validar token de áudio:", erro);
     return new Response(null, { status: 500 });
   }
-  if (!data) return new Response(null, { status: 404 });
+  if (!jogo) return new Response(null, { status: 404 });
+  const musica = musicaDoDia(jogo.data, jogo.categoria);
+  if (!musica) return new Response(null, { status: 404 });
 
   let previewUrl: string;
   try {
-    previewUrl = (await buscarFaixa(musicaDoDia(data))).previewUrl;
+    previewUrl = (await buscarFaixa(musica)).previewUrl;
   } catch (erro) {
     console.error("Falha ao buscar preview:", erro);
     return new Response(null, { status: 502 });

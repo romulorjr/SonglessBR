@@ -42,6 +42,11 @@ export function normalizar(texto: string): string {
     .trim();
 }
 
+/** id de catálogo a partir de título e artista: "tempo-perdido-legiao-urbana" */
+export function idMusica(titulo: string, artista: string): string {
+  return normalizar(`${titulo} ${artista}`).replace(/ /g, "-");
+}
+
 /** Etapa atual (0 a TOTAL_ETAPAS - 1): cada erro ou pulo avança uma etapa */
 export function etapaAtual(tentativas: Tentativa[]): number {
   const falhas = tentativas.filter((t) => t.tipo !== "acerto").length;

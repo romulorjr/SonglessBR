@@ -50,16 +50,21 @@ lib/
   itunes.ts                  # Cliente da iTunes Search API (só servidor)
   tipos.ts                   # Tipos compartilhados
   servidor/                  # Só servidor: segredo, token, seleção do dia, rate limit
+scripts/
+  validar-catalogo.ts        # npm run validate:catalogo
+  enriquecer-musica.ts       # npm run enrich -- "termo de busca"
 ```
 
 ## Como funciona
 
 - **Música do dia:** `lib/servidor/catalogo.ts` divide os dias (contados desde 01/12/2026 UTC) em ciclos do tamanho do catálogo. Cada ciclo tem uma ordem embaralhada com `HMAC(AUDIO_SECRET)`: toda música aparece uma vez por ciclo, e a ordem não dá para prever sem a chave.
-- **`GET /api/musica-do-dia`:** devolve só `{ data, numeroDia, audioUrl }`. Nada que identifique a música.
-- **`GET /api/audio/<token>`:** proxy do preview de 30s da [iTunes Search API](https://itunes.apple.com/search). O token é `HMAC-SHA256(AUDIO_SECRET, data)` em base64url (22 caracteres). Até 6h depois da meia-noite UTC, o token de ontem continua valendo. O header `Range` é repassado para a Apple, então o `<audio>` recebe respostas 206.
+- **Jogo por categoria:** com uma categoria, o sorteio usa só as músicas dela, com um ciclo do tamanho da categoria e uma ordem própria (`HMAC` da categoria, do ciclo e da posição). Sem categoria, é o jogo geral, igual ao de antes. A música do jogo geral nunca é a de uma categoria no mesmo dia: se o sorteio da categoria cair nela, entra a próxima da ordem. Se não sobrar nenhuma (categoria de 1 música que é a do jogo geral), a categoria responde 404 naquele dia.
+- **`GET /api/musica-do-dia[?categoria=MPB]`:** devolve só `{ data, numeroDia, audioUrl }`. Nada que identifique a música. A categoria precisa ser exatamente um valor de `CATEGORIAS` (com espaço codificado: `?categoria=Rock%20Nacional`). Categoria desconhecida dá 400, e categoria sem músicas dá 404.
+- **`GET /api/audio/<token>`:** proxy do preview de 30s da [iTunes Search API](https://itunes.apple.com/search). O token é `HMAC-SHA256(AUDIO_SECRET, data)` em base64url (22 caracteres), ou `HMAC-SHA256(AUDIO_SECRET, "data:categoria")` no jogo de uma categoria. Até 6h depois da meia-noite UTC, o token de ontem continua valendo. O header `Range` é repassado para a Apple, então o `<audio>` recebe respostas 206.
 - **`GET /api/catalogo`:** devolve `[{ id, titulo, artista, categoria, aliases }]` em ordem alfabética, gerado no build. O cliente baixa a lista uma vez e busca localmente com Fuse.js. O índice tem título, artista, aliases e "título artista", todos sem acentos, com `threshold: 0.3` e `ignoreLocation: true`.
 - **Autocomplete:** o jogador precisa escolher uma música da lista. As setas ↑↓ e o mouse destacam um item, e Enter ou clique seleciona. Depois disso, o input mostra "Título – Artista". Enter sem nada selecionado mostra "Selecione uma música da lista".
 - **`POST /api/chutar`:** recebe `{ palpiteId, data? }` e devolve `{ correto, revelar? }`. O servidor busca o título do `palpiteId` no catálogo e compara com o título da música do dia, sem acentos, caixa ou pontuação. Por isso, qualquer versão com o mesmo título vale, e o reveal mostra sempre a versão que tocou. `{ desistir: true }` devolve só `{ revelar }`. O cliente manda esse pedido depois da última tentativa errada ou quando o jogador clica em "Desistir".
+- **`categoria` no chute:** campo opcional com as mesmas regras do query param. Sem ele, o chute vale para o jogo geral.
 - **`data` no chute:** campo opcional que escolhe entre os desafios ainda abertos, ou seja, hoje e ontem nas 6h depois da virada. Qualquer outra data recebe erro 400.
 - **Rate limit:** 10 pedidos por IP por minuto em `/api/chutar`. Passando disso, a resposta é 429 com `Retry-After`.
 - **Pontos:** calculados no cliente a partir da etapa em que o jogador acertou.
@@ -67,7 +72,11 @@ lib/
 
 ## Adicionando músicas
 
-Inclua um item em `data/musicas.json`:
+1. Rode `npm run enrich -- "tempo perdido legiao urbana"`. O script mostra os 3 primeiros resultados da iTunes e imprime um item pronto para colar. A categoria vem do gênero da iTunes: Bossa Nova, Forró, Samba, Pagode, MPB e Brazilian viram MPB; Sertanejo, Rock (Rock Nacional), Baile Funk (Funk), Hip-Hop/Rap (Trap) e Pop têm categoria própria; o resto vira Pop. Ele avisa quando um resultado não tem preview (essa música não pode entrar), quando a categoria precisa de revisão (Hip-Hop/Rap e gêneros sem mapeamento), quando o título tem "(Ao Vivo)" ou parecido e quando o id já existe.
+2. Revise o item, preencha `aliases` e cole em `data/musicas.json`.
+3. Rode `npm run validate:catalogo`. Ele sai com código 1 e mostra `arquivo:linha [id] motivo` para cada problema: id repetido, id fora do formato, categoria inexistente, campo vazio ou `aliases` inválido.
+
+Formato de cada item:
 
 ```json
 {
@@ -80,7 +89,7 @@ Inclua um item em `data/musicas.json`:
 }
 ```
 
-- `id`: título e artista sem acentos, separados por hífen. Depois de publicado, nunca muda.
+- `id`: título e artista sem acentos, separados por hífen. Depois de publicado, nunca muda. Outra versão da mesma música ganha um sufixo descritivo: `tempo-perdido-legiao-urbana-ao-vivo-1994`.
 - `categoria`: `MPB`, `Rock Nacional`, `Sertanejo`, `Funk`, `Trap` ou `Pop`.
 - `aliases`: termos extras de busca. Não contam para a vitória.
 
